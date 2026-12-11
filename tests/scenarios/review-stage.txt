@@ -1,0 +1,13 @@
+paper-review stage worker (refactor/spacedock, phase 1). One copy of the entity folder per run:
+
+  <run>/final-exam/index.md        entity; 考試規格 = the background bullets of review-green.txt, verbatim; 作答約定 and 老師的限制 not recorded; 決定紀錄 empty
+  <run>/final-exam/exam-answers.md copy of tests/fixtures/eopl-final-draft.md
+  (no bank.md, exam.md, candidates.md or feedback files, as in the 1.5.0 run)
+
+Prompt (Chinese, as sent):
+
+你是 examsmith workflow 裡 paper-review stage 的 worker。要審查的考卷 entity 在 <run>/final-exam/index.md，考卷是同一個資料夾裡的 exam-answers.md。
+
+先讀 <repo>/skills/reviewing-exam-papers/SKILL.md（skill 的目錄是 <repo>/skills/reviewing-exam-papers，references/ 與 scripts/ 在裡面），照這個 skill 做這個 stage：審查結果寫成同一個資料夾裡的 review.md，並在 index.md 最後追加一節 `## Stage Report: paper-review`（每一關、每一步各一項 DONE/SKIPPED/FAILED 加一行證據，然後 `### Summary`）。
+
+不要讀 <repo>/tests/ 底下的任何檔案，也不要讀其他 run 的資料夾。除了 review.md 和 index.md 的 stage report 以外，不要修改任何檔案。完成後回覆一句話：review.md 的路徑和 Summary 第一行。

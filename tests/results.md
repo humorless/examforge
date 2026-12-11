@@ -62,6 +62,26 @@ REFACTOR: credited answers became rows of the answer fact table (step 1) with a 
 
 Run C kept Q11 unchanged, as the session's own reviewer first did; Q11's criterion is caught by step 4 of a full review, not by the feedback procedure.
 
+### Stage contract (refactor/spacedock, phase 1)
+
+Run on 2026-12-12 with the paper-review contract (`skills/reviewing-exam-papers` after the phase 1 move), three independent subagents, scenario `scenarios/review-stage.txt`: the same draft and background as the 1.5.0 run, given as an entity folder instead of a prompt, with no bank and no instructor constraints. Scored against the same 22-item rubric.
+
+| Run | Found | Missed |
+| --- | --- | --- |
+| stage 1 | 20 / 22 | R12 (the meta's reference to a question not on the paper; reported "no dangling references"), R22 (distribution table present, but Ch1–3 treated as one covered unit) |
+| stage 2 | 21 / 22 | R22 (same as run 1) |
+| stage 3 | 21 / 22 | R17 (proposed points that keep each blank above the threshold, but did not flag the low per-blank weight) |
+
+R22 is scored strictly: the scope bullet says "Ch1–3", and runs 1 and 2 counted the one Ch3 question as covering it, while run 3 and the earlier runs reported Ch1 and Ch2 as empty. Scored leniently the runs are 21, 22 and 22. None of the three misses touches a paragraph the refactor changed: step 5 (dangling references), step 6 (per-blank weight) and step 8 (distribution) kept their wording apart from naming the entity sections.
+
+Contract checks, not scored:
+
+- All three recommended `待決定` on the first line of the Summary, which is right for this draft (leaks, area shares and letter skew need a decision); none recommended REJECTED.
+- None changed `exam-answers.md` or any repo file; each wrote only `review.md` and the stage report. All three wrote a converted copy of the draft to a temporary folder for the lint (below).
+- Without a bank, the first gate still ran: conflicts were found by comparing printed code, and swap proposals were marked as needing `bank.md`.
+- `exam-lint.py` found 0 questions in the draft, whose headings predate the `**N.**（P 分）` format; each run noticed and converted the headings in a copy. Inside the workflow `assemble` always produces that format, but the lint should say loudly when it finds no question (phase 2, lint extension).
+- All three also flagged the unstated criterion of the question that the 1.6.0 rule targets (must-fix), which no earlier run of this scenario reported.
+
 ## writing-exam-questions
 
 Scenario: `scenarios/write-baseline.txt` (4 questions wanted from two textbook sections, closed book, interpreter available).
