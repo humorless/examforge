@@ -16,11 +16,8 @@ stages:
     - name: inventory
       gate: true
     - name: bank
-    - name: bank-check
-      fresh: true
-      gate: true
-      feedback-to: bank
     - name: selection
+      fresh: true
       gate: true
       feedback-to: bank
     - name: assemble
@@ -35,7 +32,7 @@ stages:
 
 # 從教材出一份經過整份審查、可以列印的考卷
 
-每一份考卷是一個 entity。它從老師的考試規格開始，經過觀念盤點、超量出題、題庫檢查、老師選題、組卷、整份審查，最後產生列印版。AI 出題便宜，老師的時間花在三個地方：確認規格與盤點、選題、決定審查提出的取捨。其他步驟由 workflow 自己往下走。
+每一份考卷是一個 entity。它從老師的考試規格開始，經過觀念盤點、超量出題、題庫檢查與老師選題、組卷、整份審查，最後產生列印版。AI 出題便宜，老師的時間花在三個地方：確認規格與盤點、選題、決定審查提出的取捨。其他步驟由 workflow 自己往下走。
 
 ## Mission
 
@@ -67,7 +64,7 @@ stages:
 | `bank.md` | `bank` | 題庫：`# 題庫`、`## 觀念盤點`、`## 題目`、每題 `### Qnnn` |
 | `inventory.md` | `inventory` | 觀念盤點表（`bank` 再把它放進題庫最前面） |
 | `verify/` | `bank`、`assemble` | 驗證用的程式與輸出 |
-| `bank-check.md` | `bank-check` | 候選題清單、不能一起選、題庫 lint 結果 |
+| `candidates.md` | `selection` | 候選題清單、不能一起選、題庫的機械檢查結果 |
 | `select.html` | `selection` | 互動選題頁 |
 | `picks.md` | 老師 | 選題結果：題號與每題分數，或貼回的兩份 Markdown 的說明 |
 | `exam.md`、`exam-answers.md` | `assemble` | 試卷版、解答版 |
@@ -83,7 +80,7 @@ entity 只用 Spacedock 的標準欄位，不加自訂欄位。
 | --- | --- | --- |
 | `id` | string | 留空；id-style 是 slug |
 | `title` | string | 考試名稱，例如「編譯器 Ch1 小考」 |
-| `status` | enum | spec, inventory, bank, bank-check, selection, assemble, paper-review, print, done |
+| `status` | enum | spec, inventory, bank, selection, assemble, paper-review, print, done |
 | `source` | string | 誰開的、為了哪一門課 |
 | `started` | ISO 8601 | 開始時間 |
 | `completed` | ISO 8601 | 到 done 的時間 |
@@ -157,30 +154,24 @@ entity body 一定有下列段落，順序固定。前三節是老師的意圖�
 
 照盤點超量出題，每題附完整 meta 並實際驗證。
 
-- **Inputs:** `inventory.md`（已經過老師確認）；「考試規格」「作答約定」「老師的限制」；教材；「決定紀錄」 裡和題庫有關的決定；從 `bank-check` 或 `selection` 退回時，退回的意見。
+- **Inputs:** `inventory.md`（已經過老師確認）；「考試規格」「作答約定」「老師的限制」；教材；「決定紀錄」 裡和題庫有關的決定；從 `selection` 退回時，退回的意見。
 - **Outputs:** `bank.md`，題數是最後題數的 3 倍，每題每一欄都填；`verify/` 裡的驗證程式與輸出。載入 `writing-exam-questions` skill，照「步驟 2」與「題目的寫法」。
 - **Good:** 每個觀念 2–3 個候選題，至少一題應用型；有程式的題目與它的誘答都實際執行過；驗證欄寫完整路徑。
 - **Bad:** 只出剛好的題數；題幹引用頁碼、圖號、習題編號；答案取決於任意規定的實作細節；只附答案與解析。
 
-### `bank-check`
-
-用一個沒看過出題過程的 worker 檢查題庫：題目之間的洩答與重複、題庫層級的機械檢查。
-
-- **Inputs:** `bank.md`；「考試規格」「老師的限制」。不讀 `bank` 的 stage report。
-- **Outputs:** `bank-check.md`：精簡候選題清單（題號｜主題｜題型｜分類｜難度｜推薦｜一句話考什麼｜不能一起選）；被大多數候選題洩答的題目；題幹引用頁碼、絕對語誘答、正解最長或並列最長等可以機械找到的問題；結論建議 PASSED（可以進選題）或 REJECTED（列出要 `bank` 改的題目與改法）。第一階段的判準是 `writing-exam-questions` 的「交出選題頁時」一節與 `reviewing-exam-papers` 第 3 步。
-- **Good:** 「不能一起選」逐題比對印出的程式、規則、選項，不憑印象；老師說「出一題就好」的觀念，它的題目彼此標成重複。
-- **Bad:** 自己修改 `bank.md`；只看可疑的幾題。
-- **Gate content:** 一句狀態；建議 PASSED 時，一行摘要與 `bank-check.md` 路徑。（建議 REJECTED 時直接退回 `bank`，不經過老師。）
-
 ### `selection`
 
-產生選題頁與建議組合，然後停下來等老師選題。
+用一個沒看過出題過程的 worker 先檢查題庫（題目之間的洩答與重複、可以機械找到的問題），題庫有問題就退回 `bank`；沒有問題就產生選題頁與建議組合，停下來等老師選題。
 
-- **Inputs:** `bank.md`；`bank-check.md`；「考試規格」「作答約定」「老師的限制」。
-- **Outputs:** `select.html`（用 `bank-to-select-html.py`，帶配分目標、每題分數、總分、考試時間、作答約定），在老師的瀏覽器打開；一到兩組建議組合（題號與每題分數），每組都用 `--pick`（不加 `--exam`、`--answers`）驗算過分類與題型比例和答案字母。載入 `writing-exam-questions` skill，照「步驟 3」。
-- **Good:** 每組建議都含老師說過一定要考的觀念，符合配分目標（不符合時寫差多少、為什麼），不含任何「不能一起選」的配對。
-- **Bad:** 替老師選題（除非「老師的限制」授權代選）；組卷；自己發佈成 artifact。
-- **Gate content:** 一句狀態；`select.html` 路徑；精簡候選題清單的路徑；建議組合，每組一行（題號、分數、比例）。告訴老師怎麼交回：在頁面上按「複製試卷版」「複製解答版」，分別存成 `exam.md`、`exam-answers.md` 放進資料夾；或在 `picks.md` 寫題號和每題分數（例如「Q001、Q005、Q006，每題 10 分」）；然後 approve。要補題或改題時 reject，寫明要什麼，會退回 `bank`。
+- **Inputs:** `bank.md`；「考試規格」「作答約定」「老師的限制」；教材。不讀 `bank` 的 stage report。
+- **Outputs:**
+  - `candidates.md`：精簡候選題清單（題號｜主題｜題型｜分類｜難度｜推薦｜一句話考什麼｜不能一起選）；被大多數候選題洩答的題目；題幹引用頁碼、絕對語誘答、正解最長或並列最長等可以機械找到的問題。
+  - 題庫要改時：stage report 的 Summary 第一行建議 REJECTED，列出要改的題目與改法，不產生選題頁。
+  - 題庫可以選時：`select.html`（用 `bank-to-select-html.py`，帶配分目標、每題分數、總分、考試時間、作答約定），在老師的瀏覽器打開；一到兩組建議組合（題號與每題分數），每組都用 `--pick`（不加 `--exam`、`--answers`）驗算過分類與題型比例和答案字母。Summary 第一行建議「需要老師選題」。
+  - 載入 `writing-exam-questions` skill，照「步驟 3」，以及 `reviewing-exam-papers` 第 3 步的洩題判準。skill 裡「貼回」選題結果的說法不適用，交回方式以本節 Gate content 為準。
+- **Good:** 「不能一起選」逐題比對印出的程式、規則、選項，不憑印象；老師說「出一題就好」的觀念，它的題目彼此標成重複。每組建議都含老師說過一定要考的觀念，符合配分目標（不符合時寫差多少、為什麼），不含任何「不能一起選」的配對。
+- **Bad:** 自己修改 `bank.md`；只看可疑的幾題；替老師選題（除非「老師的限制」授權代選）；組卷；自己發佈成 artifact。
+- **Gate content:** 一句狀態；`select.html` 與 `candidates.md` 路徑；建議組合，每組一行（題號、分數、比例）。告訴老師怎麼交回：在頁面上按「複製試卷版」「複製解答版」，分別存成 `exam.md`、`exam-answers.md` 放進資料夾；或在 `picks.md` 寫題號和每題分數（例如「Q001、Q005、Q006，每題 10 分」）；然後 approve。要補題或改題時 reject，寫明要什麼，會退回 `bank`。（建議 REJECTED 時直接退回 `bank`，不經過老師。）
 
 ### `assemble`
 

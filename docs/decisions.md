@@ -338,6 +338,14 @@ Reason: On the eopl-final papers the Big5 check flags only the 数 the list alre
 
 ## 2026-12-12 — Workflow draft: examsmith as a Spacedock workflow
 
+Superseded by: 2026-12-12 — Fold bank-check into selection
+
 Before: Two SKILL.md files carried process control in prose: stop after the selection page, hand off to the review without another prompt, carry the exam conditions and the instructor's constraints across chats, re-review from the first gate after every edit, ask before printing. The flow failures recorded above (stop after the selection page, hand-off to the review, ask before printing, constraints and bank not reaching the review) all sat at these hand-off points.
 Decision: Draft `workflow-template/README.md`: one entity per exam paper (folder with `index.md`), stages spec → inventory → bank → bank-check → selection → assemble → paper-review → print → done. Gates on spec, inventory, bank-check, selection and paper-review; bank-check and paper-review are `fresh`; `feedback-to` from bank-check and selection to bank, and from paper-review to assemble. The instructor's intent lives in fixed entity sections (考試規格, 作答約定, 老師的限制, 決定紀錄); the instructor returns a selection as `picks.md` or the two exported Markdown files in the folder. No custom frontmatter fields.
 Reason: Mechanisms checked against the installed Spacedock 0.22.0 source: `feedback-to` routes a rejection only when the stage is gated (first-officer-shared-core.md, Completion and Gates), a recommended REJECTED at a feedback gate bounces without the captain, gates are approve / redo / reject only (docs/site/concepts/gates-and-decisions.md), and the first officer may not write entity bodies beyond `### Feedback Cycles`. `spacedock status --validate` reports VALID for the draft.
+
+## 2026-12-12 — Fold bank-check into selection
+
+Before: The draft had a separate `bank-check` stage (fresh, gate, feedback-to: bank) before `selection` (gate, feedback-to: bank).
+Decision: One `selection` stage, `fresh: true`, `gate: true`, `feedback-to: bank`. A fresh worker checks the bank first (writes `candidates.md`); with bank problems it recommends REJECTED, which bounces to `bank` without the instructor; otherwise it builds `select.html` and the suggested picks and stops at the gate.
+Reason: The first officer routes `feedback-to` only at gated stages (first-officer-shared-core.md, Completion and Gates), so a bank check that can send work back has to be gated, and a passing check would stop for the instructor right before the selection stop. Merging keeps the independent check and removes one wait. The instructor approved on 2026-12-12. `spacedock status --validate`: VALID.
