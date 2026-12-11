@@ -85,7 +85,7 @@ Without `-g` or `-p`, `update` asks which scope to update, or with `-y` picks th
 
 ### 1. Check the Requirements
 
-Both skills bundle a Python script: writing-exam-questions builds the selection page (`scripts/bank-to-select-html.py`), and reviewing-exam-papers builds the print version (`scripts/exam-md-to-print-html.py`). They need Python 3 and nothing else. For a PDF the print script also needs Google Chrome or Chromium; without one, print the HTML from a browser.
+Both skills bundle a Python script: writing-exam-questions builds the selection page (`scripts/bank-to-select-html.py`), and printing-exam-papers builds the print version (`scripts/exam-md-to-print-html.py`). They need Python 3 and nothing else. For a PDF the print script also needs Google Chrome or Chromium; without one, print the HTML from a browser.
 
 ### 2. Gather the Course Materials
 
