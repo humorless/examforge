@@ -15,11 +15,12 @@ description: Use when a reviewed exam paper (exam.md, exam-answers.md) must be t
 ### 產出
 
 - `exam-print.pdf`（和同名 HTML），用學生版印。
-- 「作答約定」要批改用解答時，`exam-answers-print.pdf`（和同名 HTML），用解答版加 `--answer-key` 印。
+- 「作答約定」要批改用解答時（留白就是要），`exam-answers-print.pdf`（和同名 HTML），用解答版加 `--answer-key` 印。
 - stage report：每個 PDF 的路徑與頁數；用了哪些非預設參數（方便下次重印）；逐頁檢查的結果。
 
 ### 缺資料時
 
+- 「作答約定」的批改用解答留白時照 workflow 的預設值：要印（`--answer-key`），stage report 寫出用了預設值。
 - 「作答約定」沒寫學生在哪裡作答，或寫在試卷上卻沒寫留幾行：不要自己決定，stage report 寫 FAILED，列出缺哪一項。
 - 找不到 Chrome 或 Chromium：只會產生 HTML。stage report 寫明只有 HTML，需要用瀏覽器列印。
 
@@ -42,4 +43,4 @@ description: Use when a reviewed exam paper (exam.md, exam-answers.md) must be t
 | 用解答版印試卷 | 試卷用 `exam.md` |
 | 沒看頁面就交出 | 每一頁轉成圖片看過 |
 | 最後一頁只有幾行就先縮字級 | 先縮邊界，不夠再縮字級 |
-| 作答位置沒寫就用預設 | 寫成 FAILED，列出缺的項目 |
+| 作答位置或留幾行沒寫就自己決定 | 寫成 FAILED，列出缺的項目 |

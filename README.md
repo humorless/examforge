@@ -6,7 +6,7 @@ examforge turns course materials into a printed exam that has been reviewed as a
 
 ## Why a Workflow?
 
-Writing a question is cheap for AI. The instructor's time should go into judging which questions to keep, and into catching problems that only appear once the questions sit together on one paper: one question's answer printed in another, the correct option always the longest, a closed-book stem citing a page number.
+Writing a question is cheap for AI. The instructor's time should go into judging which questions to keep, and into catching problems that only appear once the questions sit together on one paper: one question's answer printed in another, the correct option always the longest, a stem citing a page number.
 
 examsmith 1.x put both the craft and the process in two long skills. Its record shows where that broke: almost every process failure happened at a hand-off, such as picking questions for the instructor instead of stopping, leaving the paper in the chat with no next step, printing before asking how students answer, or forgetting a constraint the instructor gave earlier in the chat. Each was patched with more prose. examforge moves the process into the workflow, where it is enforced, not described:
 
@@ -95,11 +95,12 @@ git add . && git commit -m "examforge workflow"
 
 ### Start an exam
 
-1. Create `exams/<slug>/index.md` (for example `exams/ch1-quiz/index.md`) from the `考卷 Template` block at the end of `exams/README.md`.
-2. Fill in the three sections that state your intent: `考試規格` (scope, materials, points by topic and question type, number of questions, closed or open book, difficulty), `作答約定` (time, where students write, grading copy) and `老師的限制` (must-test ideas, one-question-only ideas, what not to test). Blank items are listed at the spec gate, but filling them in first saves a round.
-3. Commit, then start Spacedock in the repository and tell the first officer to engage:
+1. Download the seed file: `curl -fsSL https://raw.githubusercontent.com/humorless/examforge/main/workflow-template/exam-seed.md -o seed.md`.
+2. Fill it in. A note beside each item says whether it is required (必填), has a default (預設) or is optional (選填), with an example. Nine items are required: purpose and focus, scope, materials, points by topic, points by question type, number of questions and total, difficulty, exam time, and where students write their answers. Items with a default can stay blank (closed book, a grading copy printed, and so on); optional ones can be left out.
+3. Create the exam and commit it, then start Spacedock in the repository and tell the first officer to engage:
 
 ```bash
+spacedock new --folder ch1-quiz < seed.md
 git add exams && git commit -m "seed: ch1-quiz"
 spacedock claude
 ```
@@ -108,11 +109,13 @@ spacedock claude
 engage exams
 ```
 
+At the spec gate you see only the required items still blank and the defaults that will apply.
+
 ### At each gate
 
 | Gate | You see | You reply |
 | --- | --- | --- |
-| `spec` | Blank or unclear items in the spec | `approve`, or revise with what to change |
+| `spec` | Required items still blank, and the defaults that will apply | `approve`, or revise with what to change |
 | `inventory` | The idea inventory (`inventory.md`) | `approve`, or revise with what to add or drop |
 | `selection` | `select.html` opened in the browser, `candidates.md`, one or two suggested picks | Pick on the page and save the two exports as `exam.md` and `exam-answers.md` in the exam's folder, or write the IDs and points in `picks.md`, or accept a suggested pick; then `approve` |
 | `paper-review` | "Ready to print", or "not yet" with numbered decisions D1, D2… | `approve` to print, or revise with your decisions, for example `revise: D1 swap in Q012, D2 keep as is` |
@@ -143,6 +146,12 @@ Scenarios and results are in [`tests/`](tests/results.md); design decisions, wit
 - **Process in the Topology, Craft in the Skills**: Where to stop, who reviews and where rejected work goes are workflow settings; a skill says only what its stage reads, writes and what good looks like
 
 ## Changelog
+
+### Unreleased
+
+- New exams start from `workflow-template/exam-seed.md` with `spacedock new --folder`; the template block at the end of the workflow README is gone
+- Spec items are required (9, including exam time and where students write), have a default (closed book, grading copy printed, partial credit by the grading notes, no pseudocode, no delegated picks) or are optional; the spec gate asks only for blank required items
+- Stems never cite page numbers, figures or exercise numbers, open book or not
 
 ### 2.0.0 (2026-12-12)
 
