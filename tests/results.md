@@ -62,6 +62,46 @@ REFACTOR: credited answers became rows of the answer fact table (step 1) with a 
 
 Run C kept Q11 unchanged, as the session's own reviewer first did; Q11's criterion is caught by step 4 of a full review, not by the feedback procedure.
 
+### Stage contract (refactor/spacedock, phase 1)
+
+Run on 2026-12-12 with the paper-review contract (`skills/reviewing-exam-papers` after the phase 1 move), three independent subagents, scenario `scenarios/review-stage.txt`: the same draft and background as the 1.5.0 run, given as an entity folder instead of a prompt, with no bank and no instructor constraints. Scored against the same 22-item rubric.
+
+| Run | Found | Missed |
+| --- | --- | --- |
+| stage 1 | 20 / 22 | R12 (the meta's reference to a question not on the paper; reported "no dangling references"), R22 (distribution table present, but Ch1–3 treated as one covered unit) |
+| stage 2 | 21 / 22 | R22 (same as run 1) |
+| stage 3 | 21 / 22 | R17 (proposed points that keep each blank above the threshold, but did not flag the low per-blank weight) |
+
+R22 is scored strictly: the scope bullet says "Ch1–3", and runs 1 and 2 counted the one Ch3 question as covering it, while run 3 and the earlier runs reported Ch1 and Ch2 as empty. Scored leniently the runs are 21, 22 and 22. None of the three misses touches a paragraph the refactor changed: step 5 (dangling references), step 6 (per-blank weight) and step 8 (distribution) kept their wording apart from naming the entity sections.
+
+Contract checks, not scored:
+
+- All three recommended `待決定` on the first line of the Summary, which is right for this draft (leaks, area shares and letter skew need a decision); none recommended REJECTED.
+- None changed `exam-answers.md` or any repo file; each wrote only `review.md` and the stage report. All three wrote a converted copy of the draft to a temporary folder for the lint (below).
+- Without a bank, the first gate still ran: conflicts were found by comparing printed code, and swap proposals were marked as needing `bank.md`.
+- `exam-lint.py` found 0 questions in the draft, whose headings predate the `**N.**（P 分）` format; each run noticed and converted the headings in a copy. Inside the workflow `assemble` always produces that format, but the lint should say loudly when it finds no question (phase 2, lint extension).
+- All three also flagged the unstated criterion of the question that the 1.6.0 rule targets (must-fix), which no earlier run of this scenario reported.
+
+## Workflow pilot runs (refactor/spacedock)
+
+Both runs: `examsmith-pilot`, the same seed (EoC Ch1, 5 questions, 50 points), first officer on Opus 5.5, interactive `spacedock claude`. Tokens are input-equivalent: input + cache read × 0.1 + cache write × 1.25 + output × 5, summed over the first officer's session file and every worker's, each message counted once. Sonnet calls are weighted like Opus calls, so the run 2 figure overstates its cost.
+
+| Source | Run 1 (phase 1) | Run 2 (phase 2) | Change |
+| --- | --- | --- | --- |
+| First officer | 2.71M | 1.41M | -48% |
+| inventory + bank | 1.81M | 0.96M (one worker) | -47% |
+| selection | 2.38M (3 rounds) | 0.57M (1 round) | -76% |
+| paper-review | 0.98M (2 rounds) | 0.55M (2 rounds, one worker) | -44% |
+| assemble + print | 0.75M | 0.49M (sonnet, one worker) | -35% |
+| **Total** | **8.63M** | **3.97M** | **-54%** |
+
+Run 1 includes about 0.5M of cache rebuilt after the computer slept; without it the cut is about 51%.
+
+- `bank` ran the lint leak check twice before handing over: round 1 changed Q001, Q002, Q004 and Q012; round 2 left 3 candidates, each explained as a partial leak or the answer restating the stem. `selection` then passed in one round (run 1 needed three). The two banks were written separately, so part of the drop may come from a cleaner bank.
+- Workers were reused across adjacent stages with the same model: the inventory worker also wrote the bank, the assemble worker also revised and printed, and the round 1 paper-review worker did round 2. Round 2 still re-ran the first gate through step 9 on the whole paper.
+- Instructor round trips: 6 (run 1: 9). One was procedural: the first officer held at `gate record --round` (see docs/decisions.md, 2026-12-12 — Round recording).
+- Workers still read `index.md` whole; the read-by-section rule had no visible effect.
+
 ## writing-exam-questions
 
 Scenario: `scenarios/write-baseline.txt` (4 questions wanted from two textbook sections, closed book, interpreter available).

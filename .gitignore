@@ -4,3 +4,4 @@ tests/review-rubric.md
 
 # Course materials used for local test runs (copyrighted; never committed)
 *.pdf
+__pycache__/
