@@ -149,7 +149,7 @@ entity body 一定有下列段落，順序固定。前三節是老師的意圖�
    - 「建議」：記錄，不修，除非老師在 gate 要求。
 4. 只有老師能改變配分、總分、範圍、作答約定、選題。
 5. 退回時，發現、證據、分類、授權、修法原樣傳給退回的 stage，不重新分類。
-6. 回合紀錄：`selection` 的 reviewer 是 ensign，退回時沒有 gate room 的 `briefing.json`、`briefing.review.jsonl`，`gate record --round` 無從記錄。這種回合以 commit（reviewer 的 report 與 `bank` 的修改）為紀錄，不呼叫 `gate record --round`，也不必為此停下來問老師。
+6. 回合紀錄：這個 workflow 不使用 `gate record --round`，`selection` 和 `paper-review` 的退回都一樣，包括 reviewer 建議 `REJECTED` 和老師在 gate 上 revise。理由：兩個 reviewer 都是 ensign，`gate prepare` 只寫 `index.json`，不會有 `briefing.json`、`briefing.review.jsonl`；`id-style: slug` 的 entity 也沒有 `id`。呼叫它一定被拒絕，先是 `entity has no identity for correction round`，補上 `id` 之後是找不到 `briefing.json`。退回回合以 commit 為紀錄（reviewer 的 report、退回 stage 的修改與它帶 `(cycle N)` 的 stage report），然後直接把修好的東西交回 reviewer 重審。老師已事先同意這樣做，不必為此停下來問。
 
 ## Stages
 
