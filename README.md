@@ -87,16 +87,24 @@ Exams run in their own git repository, not in this one.
 
 ```bash
 mkdir my-exams && cd my-exams && git init
-mkdir exams
+mkdir -p exams materials/handouts
 curl -fsSL https://raw.githubusercontent.com/humorless/examforge/main/workflow-template/README.md -o exams/README.md
-cp ~/courses/compilers/textbook.pdf .        # the course materials
+cp ~/courses/compilers/textbook.pdf materials/              # the course materials
+cp ~/courses/compilers/handouts/*.pdf materials/handouts/   # 01-lexing.pdf, 02-…
 git add . && git commit -m "examforge workflow"
 ```
+
+Course materials go in `materials/`, shared by every exam in the repository:
+
+- **Formats**: PDF, Markdown and plain text are read directly. Convert pptx and docx to PDF first; for a video, add a transcript `.txt` with timestamps.
+- **Handouts**: start each file name with a two-digit number (`03-parsing.pdf`), so "handouts 1–4" in an exam's scope maps to files.
+- **Sources**: questions cite the printed page number; slides by slide number, handouts without printed page numbers by PDF page, videos by timestamp.
+- **Copyright**: keep the repository private, or add `materials/` to `.gitignore`; no stage needs the materials committed.
 
 ### Start an exam
 
 1. Download the seed file: `curl -fsSL https://raw.githubusercontent.com/humorless/examforge/main/workflow-template/exam-seed.md -o seed.md`.
-2. Fill it in. A note beside each item says whether it is required (必填), has a default (預設) or is optional (選填), with an example. Nine items are required: purpose and focus, scope, materials, points by topic, points by question type, number of questions and total, difficulty, exam time, and where students write their answers. Items with a default can stay blank (closed book, a grading copy printed, and so on); optional ones can be left out.
+2. Fill it in. For materials (教材), list the files or directories in scope, relative to the repository root, for example `materials/textbook.pdf、materials/handouts/01-lexing.pdf … 04-parsing.pdf`; a directory stands for every supported file in it. List only what is in scope: `inventory` reads every file listed. A note beside each item says whether it is required (必填), has a default (預設) or is optional (選填), with an example. Nine items are required: purpose and focus, scope, materials, points by topic, points by question type, number of questions and total, difficulty, exam time, and where students write their answers. Items with a default can stay blank (closed book, a grading copy printed, and so on); optional ones can be left out.
 3. Create the exam and commit it, then start Spacedock in the repository and tell the first officer to engage:
 
 ```bash
@@ -109,13 +117,13 @@ spacedock claude
 engage exams
 ```
 
-At the spec gate you see only the required items still blank and the defaults that will apply.
+At the spec gate you see only the required items still blank, the defaults that will apply, and the materials expanded into a file list with page counts, with any mismatch against the scope.
 
 ### At each gate
 
 | Gate | You see | You reply |
 | --- | --- | --- |
-| `spec` | Required items still blank, and the defaults that will apply | `approve`, or revise with what to change |
+| `spec` | Required items still blank, the defaults that will apply, and the materials as a file list | `approve`, or revise with what to change |
 | `inventory` | The idea inventory (`inventory.md`) | `approve`, or revise with what to add or drop |
 | `selection` | `select.html` opened in the browser, `candidates.md`, one or two suggested picks | Pick on the page and save the two exports as `exam.md` and `exam-answers.md` in the exam's folder, or write the IDs and points in `picks.md`, or accept a suggested pick; then `approve` |
 | `paper-review` | "Ready to print", or "not yet" with numbered decisions D1, D2… | `approve` to print, or revise with your decisions, for example `revise: D1 swap in Q012, D2 keep as is` |
@@ -152,6 +160,8 @@ Scenarios and results are in [`tests/`](tests/results.md); design decisions, wit
 - New exams start from `workflow-template/exam-seed.md` with `spacedock new --folder`; the template block at the end of the workflow README is gone
 - Spec items are required (9, including exam time and where students write), have a default (closed book, grading copy printed, partial credit by the grading notes, no pseudocode, no delegated picks) or are optional; the spec gate asks only for blank required items
 - Stems never cite page numbers, figures or exercise numbers, open book or not
+- Course materials go in `materials/`; the materials item takes files or directories, lists only what is in scope, and the spec gate shows it expanded into a file list checked against the scope
+- Sources cite printed page numbers where the material has them; handouts without them cite the PDF page
 
 ### 2.0.0 (2026-12-12)
 
