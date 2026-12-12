@@ -15,17 +15,23 @@ stages:
       gate: true
     - name: inventory
       gate: true
+      model: opus
     - name: bank
+      model: opus
     - name: selection
       fresh: true
       gate: true
       feedback-to: bank
+      model: opus
     - name: assemble
+      model: sonnet
     - name: paper-review
       fresh: true
       gate: true
       feedback-to: assemble
+      model: opus
     - name: print
+      model: sonnet
     - name: done
       terminal: true
 ---
@@ -52,6 +58,8 @@ stages:
 - 所有輸出都放在 entity 資料夾裡（`{slug}/`），檔名照「檔案」一節。不要寫到 skill 目錄或其他地方。
 - 缺資訊時不要自己假設，也不要直接問老師：寫進 stage report 的 FAILED 或 SKIPPED，附上缺什麼。gate 會把它帶給老師。
 - 老師的意圖只從 entity 的「考試規格」「作答約定」「老師的限制」「決定紀錄」四節讀；不要從其他 stage report 推測老師說過什麼。
+- 讀 entity 檔只讀需要的段落：先用 `rg -n '^#{1,4} '` 找到標題，再分段讀。不要整份讀進來或印出來；裡面其他 stage 的 report 不是你的輸入。
+- 教材只在需要時打開被引用的那幾頁（`inventory.md` 的出處欄、題目的出處欄），不要整本讀。只有 `inventory` 讀整份教材。
 - stage report 用中文寫。
 
 ## File Naming
@@ -141,6 +149,7 @@ entity body 一定有下列段落，順序固定。前三節是老師的意圖�
    - 「建議」：記錄，不修，除非老師在 gate 要求。
 4. 只有老師能改變配分、總分、範圍、作答約定、選題。
 5. 退回時，發現、證據、分類、授權、修法原樣傳給退回的 stage，不重新分類。
+6. 回合紀錄：`selection` 的 reviewer 是 ensign，退回時沒有 gate room 的 `briefing.json`、`briefing.review.jsonl`，`gate record --round` 無從記錄。這種回合以 commit（reviewer 的 report 與 `bank` 的修改）為紀錄，不呼叫 `gate record --round`，也不必為此停下來問老師。
 
 ## Stages
 
@@ -168,18 +177,21 @@ entity body 一定有下列段落，順序固定。前三節是老師的意圖�
 
 照盤點超量出題，每題附完整 meta 並實際驗證。
 
-- **Inputs:** `inventory.md`（已經過老師確認）；「考試規格」「作答約定」「老師的限制」；教材；「決定紀錄」 裡和題庫有關的決定；從 `selection` 退回時，退回的意見。
+- **Inputs:** `inventory.md`（已經過老師確認）；「考試規格」「作答約定」「老師的限制」；教材裡 `inventory.md` 引用的頁；「決定紀錄」 裡和題庫有關的決定；從 `selection` 退回時，退回的意見。
 - **Outputs:** `bank.md`，題數是最後題數的 3 倍，每題每一欄都填；`verify/` 裡的驗證程式與輸出。載入 `writing-exam-questions` skill，照「步驟 2」與「題目的寫法」。
-- **Good:** 每個觀念 2–3 個候選題，至少一題應用型；有程式的題目與它的誘答都實際執行過；驗證欄寫完整路徑。
+  - 交出前先查洩答：用 `bank-to-select-html.py --pick` 把全部題號組成試卷版與解答版（`--exam`、`--answers` 寫到暫存資料夾），再對解答版跑 `reviewing-exam-papers` skill 的 `scripts/exam-lint.py`。「洩答候選」每一筆，不是改題，就是在 stage report 寫一行為什麼只是部分洩答（例如閉卷必印的文法）。改過題目就再跑一次，直到沒有該改的。
+  - 從 `selection` 退回時，改完也照上一條重跑 lint，stage report 逐條寫出每項退回意見改了什麼。
+- **Good:** 每個觀念 2–3 個候選題，至少一題應用型；有程式的題目與它的誘答都實際執行過；驗證欄寫完整路徑；交出時 lint 的洩答候選都處理過。
 - **Bad:** 只出剛好的題數；題幹引用頁碼、圖號、習題編號；答案取決於任意規定的實作細節；只附答案與解析。
 
 ### `selection`
 
 用一個沒看過出題過程的 worker 先檢查題庫（題目之間的洩答與重複、可以機械找到的問題），題庫有問題就退回 `bank`；沒有問題就產生選題頁與建議組合，停下來等老師選題。
 
-- **Inputs:** `bank.md`；「考試規格」「作答約定」「老師的限制」；教材。不讀 `bank` 的 stage report。
+- **Inputs:** `bank.md`；「考試規格」「作答約定」「老師的限制」；第 2 輪以後，上一輪的 `candidates.md` 和上一輪之後 `bank.md` 的 `git diff`。不讀 `bank` 的 stage report，也不讀教材。
 - **Outputs:**
-  - `candidates.md`：精簡候選題清單（題號｜主題｜題型｜分類｜難度｜推薦｜一句話考什麼｜不能一起選）；被大多數候選題洩答的題目；題幹引用頁碼、絕對語誘答、正解最長或並列最長等可以機械找到的問題。
+  - `candidates.md`：精簡候選題清單（題號｜主題｜題型｜分類｜難度｜推薦｜一句話考什麼｜不能一起選）；被大多數候選題洩答的題目；題幹引用頁碼、絕對語誘答、正解最長或並列最長等可以機械找到的問題。先用 `--pick` 組出全部題目跑 `exam-lint.py`，「洩答候選」是逐題比對的起點，不是終點：意思上的洩答（題面的說明、選項排除了另一題的答案）仍要自己讀。
+  - 第 2 輪以後（`bank` 修改後回來）：只重比改過的題目，和其他每一題雙向比對；沒改的題目之間沿用上一輪 `candidates.md` 的結果，並在表上註明哪些列沿用。lint 照樣重跑全部題目。
   - 題庫要改時：stage report 的 Summary 第一行建議 REJECTED，列出要改的題目與改法，不產生選題頁。
   - 題庫可以選時：`select.html`（用 `bank-to-select-html.py`，帶配分目標、每題分數、總分、考試時間、作答約定），在老師的瀏覽器打開；一到兩組建議組合（題號與每題分數），每組都用 `--pick`（不加 `--exam`、`--answers`）驗算過分類與題型比例和答案字母。Summary 第一行建議「待選題」。
   - 載入 `writing-exam-questions` skill，照「步驟 3」，以及 `reviewing-exam-papers` 第 3 步的洩題判準。skill 裡「貼回」選題結果的說法不適用，交回方式以本節 Gate content 為準。
@@ -200,7 +212,7 @@ entity body 一定有下列段落，順序固定。前三節是老師的意圖�
 
 用一個沒看過出題與組卷過程的 worker，把整份考卷從第一關審到第 9 步。
 
-- **Inputs:** `exam-answers.md`、`exam.md`、`bank.md`；「考試規格」「作答約定」「老師的限制」「決定紀錄」；教材；資料夾裡還沒有處理紀錄的 `feedback-NN.md`。不讀其他 stage 的 stage report。
+- **Inputs:** `exam-answers.md`、`exam.md`、`bank.md`；「考試規格」「作答約定」「老師的限制」「決定紀錄」；資料夾裡還沒有處理紀錄的 `feedback-NN.md`；教材只在查證出處或處理外部意見時，打開被引用的頁。不讀其他 stage 的 stage report。
 - **Outputs:** `review.md`；stage report 的 Summary 第一行是建議：`PASSED`（可以印）、`REJECTED`（只剩「授權」一節允許自己決定的必改，附修法），或「待決定」（列出 D 編號，不能自動退回）。載入 `reviewing-exam-papers` skill。
 - **Good:** 每一輪都從第一關做完到第 9 步，不只看改過的題目；第 4、5 步的數字用 lint 的結果；老師在「決定紀錄」已經決定保持原樣的事，不再列成待決定，只在報告裡註明。
 - **Bad:** 修改考卷或題庫；有待決定事項時建議 REJECTED（那會跳過老師直接退回）；把外部意見照單全收或整條否決。

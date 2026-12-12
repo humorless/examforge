@@ -1,5 +1,7 @@
 # --pick 組卷
 
+`<writing-exam-questions 的目錄>` 是和這個 skill 放在同一個 skills 目錄下的 `writing-exam-questions/`（這個 skill 的目錄加上 `../writing-exam-questions`）。不要用其他地方的同名副本。
+
 ```bash
 python3 <writing-exam-questions 的目錄>/scripts/bank-to-select-html.py bank.md --pick Q001,Q005,Q006 \
   --points 選擇=8,問答=18 --total 50 --minutes 30 \

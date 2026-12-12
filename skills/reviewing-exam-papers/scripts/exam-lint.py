@@ -5,7 +5,7 @@ Reads the format produced by writing-exam-questions (answers version or
 student version): questions start with **N.**（P 分）, options are lines
 starting with (A) to (D), answers are **答案：**X. Prints a Markdown report.
 It never edits the file and does not use the network. Exit status is 0
-unless the file cannot be read.
+unless the file cannot be read or holds no question.
 
 Checks:
   - answer letters: count per letter and the longest run of one letter
@@ -17,6 +17,15 @@ Checks:
     that cannot be encoded in Big5 (cp950); each catches what the other misses
   - every "第 N 題" reference, with what question N is now, so a reference
     that survived a renumbering or a swap can be spotted
+  - leak candidates (answers version only): code fragments of one question's
+    answer, and the text of a correct option, that appear verbatim (spacing
+    ignored) in what another question prints, or in the question's own printed
+    part. Only literal matches are found; a leak by meaning still needs a
+    reader. Each hit is a candidate to judge, not a verdict.
+
+Options inside a fenced code block, one per line as (A) ..., are read too.
+Exit status is 3 when no question is found (the headers are not in the
+**N.**（P 分） format), so that a silent empty report cannot pass for a clean one.
 """
 import argparse
 import re
@@ -82,9 +91,11 @@ def parse(lines):
         if q is None:
             continue
         q["body"].append((i, line))
+        m = OPTION.match(line.strip())
         if in_code:
+            if m and m.group(1) not in q["options"]:
+                q["options"][m.group(1)] = m.group(2)
             continue
-        m = OPTION.match(line)
         if m and m.group(1) not in q["options"]:
             q["options"][m.group(1)] = m.group(2)
             continue
@@ -98,12 +109,120 @@ def parse(lines):
     return questions
 
 
-def report(path, text):
+ANSWER_START = "**答案：**"
+SECTION_AFTER_ANSWER = ("**值得考：**", "**誘答迷思：**", "**驗證：**", "**評分建議：**", "> 題庫編號")
+INLINE_CODE = re.compile(r"\x60([^\x60]+)\x60")
+OPENERS, CLOSERS = "([", ")]"
+
+
+def squash(s):
+    return re.sub(r"\s+", " ", s.replace("\x60", "")).strip()
+
+
+def split_parts(q):
+    """Return (printed, answer) text of one question: what the student version
+    prints, and the answer section (up to the next labelled section)."""
+    printed, answer, where = [], [], "printed"
+    for _, line in q["body"]:
+        s = line.strip()
+        if where == "printed" and (s.startswith(ANSWER_START) or s.startswith("> 題庫編號")):
+            where = "between"
+        if s.startswith(ANSWER_START):
+            where = "answer"
+            line = s[len(ANSWER_START):]
+        elif where == "answer" and s.startswith(SECTION_AFTER_ANSWER):
+            where = "after"
+        if where == "printed":
+            printed.append(line)
+        elif where == "answer":
+            answer.append(line)
+    return "\n".join(printed), "\n".join(answer)
+
+
+def code_strings(text):
+    """Inline code spans and fenced blocks of a text, each as one string."""
+    out, block, in_code = [], [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith("\x60\x60\x60"):
+            if in_code:
+                out.append(" ".join(block))
+                block = []
+            in_code = not in_code
+            continue
+        if in_code:
+            block.append(line)
+        else:
+            out.extend(INLINE_CODE.findall(line))
+    if block:
+        out.append(" ".join(block))
+    return out
+
+
+def balanced_terms(s):
+    """s itself and every balanced (...) or [...] term inside it."""
+    terms, stack = [s], []
+    for i, ch in enumerate(s):
+        if ch in OPENERS:
+            stack.append(i)
+        elif ch in CLOSERS and stack:
+            terms.append(s[stack.pop():i + 1])
+    return terms
+
+
+def leak_fragments(q, answer_text, min_len):
+    frags = set()
+    for c in code_strings(answer_text):
+        for t in balanced_terms(squash(c)):
+            if len(t) >= min_len:
+                frags.add(t)
+    if q["answer"] and q["answer"] in q["options"]:
+        opt = squash(q["options"][q["answer"]])
+        if len(opt) >= min_len:
+            frags.add(opt)
+    return sorted(frags, key=len, reverse=True)
+
+
+def leaks(qs, min_len):
+    """Return (hits, common): hits are (source, target, fragments); common maps
+    a source question to fragments printed by many questions, which are
+    usually definitions every question has to print."""
+    parts = {q["n"]: split_parts(q) for q in qs}
+    printed = {n: squash(p) for n, (p, _) in parts.items()}
+    many = max(3, len(qs) // 3)
+    hits, common = [], {}
+    for q in qs:
+        option_text = squash(q["options"][q["answer"]]) if q["answer"] in q["options"] else None
+        frags = leak_fragments(q, parts[q["n"]][1], min_len)
+        shared = [f for f in frags if sum(f in p for p in printed.values()) >= many]
+        if shared:
+            common[q["n"]] = (q, shared)
+        frags = [f for f in frags if f not in shared]
+        for other in qs:
+            found = []
+            for f in frags:
+                if other is q and f == option_text:
+                    continue
+                if f in printed[other["n"]] and not any(f in g for g in found):
+                    found.append(f)
+            if found:
+                hits.append((q, other, found))
+    return hits, common
+
+
+def label(q):
+    return "第 %d 題%s" % (q["n"], "（%s）" % q["bank"] if q["bank"] else "")
+
+
+def report(path, text, min_len=8):
     lines = text.splitlines()
     qs = parse(lines)
     by_n = {q["n"]: q for q in qs}
     mc = [q for q in qs if len(q["options"]) >= 2]
     out = ["# exam-lint：" + path, ""]
+    if not qs:
+        out.append("**沒有讀到任何題目。** 題頭要是組卷工具的 \x60**N.**（P 分）\x60 格式；"
+                   "這份檔案的題頭不是，下面每一項檢查都沒有做，不能當成「沒有問題」。")
+        return "\n".join(out) + "\n"
     out.append("題目 %d 題，選擇題 %d 題。" % (len(qs), len(mc)))
     out.append("")
 
@@ -213,6 +332,34 @@ def report(path, text):
                     i, q["n"], ctx, n, now))
     if refs == 0:
         out.append("沒有題號引用。")
+    out.append("")
+
+    out.append("## 洩答候選")
+    out.append("")
+    has_answers = any(split_parts(q)[1].strip() for q in qs)
+    if not has_answers:
+        out.append("檔案裡沒有答案（學生版？），略過。改用解答版再跑一次。")
+    else:
+        out.append("一題答案裡的程式片段（%d 字以上）或正解選項的文字，原樣（不計空白）出現在另一題"
+                   "或同一題印出的題面。每一筆都要照洩題判準判斷；只比對字面，意思上的洩答仍要自己讀。"
+                   % min_len)
+        out.append("")
+        hits, common = leaks(qs, min_len)
+        for src, dst, found in hits:
+            where = ("同一題的題面（答案常會重述題目，確認是不是答案本身就印在題面）" if src is dst
+                     else label(dst) + "的題面")
+            shown = "、".join("\x60%s\x60" % f for f in found[:3])
+            more = "（另有 %d 個片段）" % (len(found) - 3) if len(found) > 3 else ""
+            out.append("- %s的答案 → %s：%s%s" % (label(src), where, shown, more))
+        if not hits:
+            out.append("沒有找到字面上的洩答。")
+        if common:
+            out.append("")
+            out.append("下面的片段印在 %d 題以上，多半是每題都要印的定義或文法；答案的得分點若主要靠它們，"
+                       "算部分洩答：" % max(3, len(qs) // 3))
+            out.append("")
+            for _, (src, shared) in sorted(common.items()):
+                out.append("- %s的答案：%s" % (label(src), "、".join("\x60%s\x60" % f for f in shared)))
     return "\n".join(out) + "\n"
 
 
@@ -221,6 +368,8 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("exam", help="考卷 Markdown（解答版最完整）")
     ap.add_argument("-o", "--output", help="把報告寫進這個檔案，而不是印到 stdout")
+    ap.add_argument("--min-leak", type=int, default=8,
+                    help="洩答候選只比對這個長度以上的片段（預設 8 字）")
     args = ap.parse_args()
     try:
         with open(args.exam, encoding="utf-8") as f:
@@ -228,13 +377,13 @@ def main():
     except OSError as e:
         print("讀不到考卷：%s" % e, file=sys.stderr)
         return 2
-    rep = report(args.exam, text)
+    rep = report(args.exam, text, args.min_leak)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
             f.write(rep)
     else:
         sys.stdout.write(rep)
-    return 0
+    return 0 if parse(text.splitlines()) else 3
 
 
 if __name__ == "__main__":
