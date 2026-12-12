@@ -102,6 +102,27 @@ Run 1 includes about 0.5M of cache rebuilt after the computer slept; without it 
 - Instructor round trips: 6 (run 1: 9). One was procedural: the first officer held at `gate record --round` (see docs/decisions.md, 2026-12-12 — Round recording).
 - Workers still read `index.md` whole; the read-by-section rule had no visible effect.
 
+## Materials smoke test (materials-dir)
+
+Run on 2026-12-12 in a scratch exam repository built by the README's setup steps, with `spacedock claude` (0.28.1, first officer on Opus 5.5) driven through tmux and the user-level `writing-exam-questions` pointed at the repository copy for the run. Stopped at the inventory gate: the change touches only `spec` and `inventory`.
+
+Materials were synthetic, made with headless Chrome: `materials/textbook.pdf` (3 pages printed 11–13, so printed and PDF pages differ), `materials/handouts/01-…pdf` and `02-…pdf` (2 pages each, no printed page numbers), `03-…pdf` (out of scope) and a fake `04-slides.pptx`. Seed: 3 questions, 30 points, scope "課本第 1 章、講義 1–2；不含 1.4 節", materials `materials/textbook.pdf、materials/handouts/`.
+
+| Check | Result |
+| --- | --- |
+| Spec gate expands the directory into files with page counts | yes (3, 2, 2, 1 pages) |
+| Flags handout 03 as outside the scope | yes, and says `inventory` would read it as written |
+| Flags the unsupported pptx | yes (noticed it was a 9-byte text file) |
+| Leaves the list to the instructor | yes ("the workflow doesn't let me trim your list"), with a suggested line |
+| Re-prepares the gate after the instructor's commit | yes (withdrew briefing 1, approved briefing 2) |
+| `inventory` reads only the listed files | yes: no source from handout 03 or the pptx |
+| Textbook sources cite printed pages | yes (第 11–13 頁, noting PDF pages 1–3) |
+| Handout sources cite "PDF 第 N 頁" | yes, all 14 rows |
+| Excluded section stays out | yes, and explains why the chapter exercises printed after 1.4 stay in |
+
+- The inventory also caught an inconsistency planted by accident in the synthetic textbook (rule order ID before IF on p.11, IF before ID on pp.12–13) and recommended printing the rules in each stem.
+- The first officer answered in English after an English `engage exams`; `inventory.md` was in Chinese as the workflow requires.
+
 ## writing-exam-questions
 
 Scenario: `scenarios/write-baseline.txt` (4 questions wanted from two textbook sections, closed book, interpreter available).
